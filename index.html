@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>聊天记录登录</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f4f6f8;
+        --panel: #ffffff;
+        --text: #172033;
+        --muted: #657085;
+        --accent: #2563eb;
+        --accent-hover: #1d4ed8;
+        --danger: #b42318;
+        --border: #d9dee8;
+        --shadow: 0 18px 50px rgba(23, 32, 51, 0.14);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-height: 100vh;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background:
+          linear-gradient(135deg, rgba(37, 99, 235, 0.12), transparent 34%),
+          linear-gradient(315deg, rgba(20, 184, 166, 0.14), transparent 32%),
+          var(--bg);
+        color: var(--text);
+        font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      }
+
+      .login {
+        width: min(100%, 380px);
+        background: var(--panel);
+        border: 1px solid rgba(217, 222, 232, 0.9);
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+        padding: 28px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 24px;
+        line-height: 1.25;
+        letter-spacing: 0;
+      }
+
+      .hint {
+        margin: 0 0 24px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.6;
+      }
+
+      label {
+        display: block;
+        margin: 16px 0 7px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      input {
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 11px 12px;
+        font: inherit;
+        color: var(--text);
+        background: #fff;
+      }
+
+      input:focus {
+        outline: 2px solid rgba(37, 99, 235, 0.25);
+        border-color: var(--accent);
+      }
+
+      button {
+        width: 100%;
+        margin-top: 22px;
+        border: 0;
+        border-radius: 6px;
+        padding: 12px 14px;
+        background: var(--accent);
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: var(--accent-hover);
+      }
+
+      button:disabled {
+        cursor: wait;
+        opacity: 0.72;
+      }
+
+      .error {
+        min-height: 20px;
+        margin: 14px 0 0;
+        color: var(--danger);
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="login" aria-labelledby="login-title">
+      <h1 id="login-title">访问验证</h1>
+      <p class="hint">请输入账号和密码后查看聊天记录。</p>
+
+      <form id="login-form" autocomplete="off">
+        <label for="username">账号</label>
+        <input id="username" name="username" type="text" required autofocus />
+
+        <label for="password">密码</label>
+        <input id="password" name="password" type="password" required />
+
+        <button id="submit" type="submit">登录</button>
+        <p id="error" class="error" role="alert" aria-live="polite"></p>
+      </form>
+    </main>
+
+    <script>
+      const AUTH_KEY = "chatAuth";
+      const AUTH_TTL_MS = 12 * 60 * 60 * 1000;
+      const USER_HASH = "2dd36d6b0e3bfd235363ea0dba1781ea0e537a54a491ed95526e0804c07b1ab9";
+      const PASS_HASH = "abc0ed1152922aa9b4262ec99a0532546742034b46f08d5aa644649a0ab09313";
+
+      const form = document.getElementById("login-form");
+      const submit = document.getElementById("submit");
+      const error = document.getElementById("error");
+
+      const hashText = async (value) => {
+        const bytes = new TextEncoder().encode(value);
+        const hash = await crypto.subtle.digest("SHA-256", bytes);
+        return Array.from(new Uint8Array(hash))
+          .map((byte) => byte.toString(16).padStart(2, "0"))
+          .join("");
+      };
+
+      const getTarget = () => {
+        const params = new URLSearchParams(window.location.search);
+        const next = params.get("next");
+        if (next && !next.startsWith("http://") && !next.startsWith("https://") && !next.startsWith("//")) {
+          return next;
+        }
+        return "texts/chat.html";
+      };
+
+      const saveAuth = () => {
+        sessionStorage.setItem(
+          AUTH_KEY,
+          JSON.stringify({
+            ok: true,
+            expiresAt: Date.now() + AUTH_TTL_MS,
+          })
+        );
+      };
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        error.textContent = "";
+        submit.disabled = true;
+        submit.textContent = "验证中...";
+
+        try {
+          const username = form.elements.username.value;
+          const password = form.elements.password.value;
+          const [usernameHash, passwordHash] = await Promise.all([hashText(username), hashText(password)]);
+
+          if (usernameHash === USER_HASH && passwordHash === PASS_HASH) {
+            saveAuth();
+            window.location.href = getTarget();
+            return;
+          }
+
+          error.textContent = "账号或密码不正确。";
+        } catch (err) {
+          error.textContent = "当前浏览器不支持本地验证，请换用最新版浏览器。";
+        } finally {
+          submit.disabled = false;
+          submit.textContent = "登录";
+        }
+      });
+    </script>
+  </body>
+</html>
